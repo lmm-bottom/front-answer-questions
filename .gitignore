@@ -1,0 +1,20 @@
+# uni-app 编译产物（自动生成，不提交）
+unpackage/
+
+# uni_modules 组件库（通过 HBuilderX 插件市场单独管理，不提交）
+uni_modules/
+
+# 依赖
+node_modules/
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 日志
+*.log
+
+# 编辑器
+.idea/
+.vscode/
+*.swp
