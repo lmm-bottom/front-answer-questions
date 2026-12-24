@@ -41,16 +41,29 @@
 		<view class="section">
 			<view class="section-header">
 				<text class="section-title">学习记录</text>
+				<text class="section-more" v-if="records.length > 0" @click="goReport">查看全部</text>
 			</view>
-			<view class="record-card" v-for="(item, idx) in records" :key="idx">
+			<view class="record-card" v-for="(item, idx) in records" :key="item.id || idx">
 				<view class="record-left">
-					<text class="record-date">{{ item.date }}</text>
-					<text class="record-name">{{ item.name }}</text>
+					<text class="record-date">{{ formatTime(item.createTime) }}</text>
+					<text class="record-name">{{ item.knowledge || '未命名知识点' }}</text>
 				</view>
-				<text class="record-rate">正确率 {{ item.rate }}%</text>
+				<text class="record-rate">正确率 {{ item.correctRate || 0 }}%</text>
 			</view>
 			<view class="record-empty" v-if="records.length === 0">
 				<text class="empty-text">暂无学习记录，去闯关吧～</text>
+			</view>
+		</view>
+
+		<!-- 错题本入口 -->
+		<view class="section">
+			<view class="entry-card" @click="goWrongBook">
+				<view class="entry-left">
+					<text class="entry-icon">📕</text>
+					<text class="entry-title">错题本</text>
+				</view>
+				<text class="entry-sub">收藏的题目都在这里</text>
+				<uni-icons type="right" size="16" color="#cccccc"></uni-icons>
 			</view>
 		</view>
 
@@ -80,6 +93,7 @@
 
 <script>
 	import { clearToken } from '../../utils/auth.js'
+	import { listRecords } from '../../api/challenge.js'
 
 	export default {
 		data() {
@@ -87,7 +101,7 @@
 				userInfo: {},
 				// 下一等级所需经验（简化规则，后续接真实升级规则）
 				nextLevelExp: 1000,
-				// 统计与记录：暂为占位数据，后续接后端接口
+				// 统计：由真实报告数据计算
 				stats: {
 					totalQuestion: 0,
 					challengeCount: 0,
@@ -111,6 +125,7 @@
 		},
 		onShow() {
 			this.loadUserInfo()
+			this.loadRecords()
 		},
 		methods: {
 			loadUserInfo() {
@@ -118,6 +133,68 @@
 				if (info) {
 					this.userInfo = info
 				}
+			},
+			async loadRecords() {
+				try {
+					const list = await listRecords() || []
+					this.records = list
+					// 由真实报告数据计算统计
+					this.stats.challengeCount = list.length
+					this.stats.totalQuestion = list.reduce((sum, r) => sum + (r.questionCount || 0), 0)
+					this.stats.continuousDays = this.calcContinuousDays(list)
+				} catch (e) {
+					// 未登录或请求失败时保持空态
+				}
+			},
+			calcContinuousDays(list) {
+				// 计算连续闯关天数（按完成日期去重后判断连续）
+				if (!list.length) return 0
+				const days = [...new Set(list.map(r => this.formatTime(r.createTime)).filter(Boolean))].sort().reverse()
+				if (!days.length || !days[0]) return 0
+				// 只统计到今天的连续天数
+				const today = this.todayStr()
+				if (days[0] !== today) return 0
+				let count = 0
+				const cur = new Date()
+				for (let i = 0; ; i++) {
+					const d = new Date(cur.getTime() - i * 86400000)
+					const s = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+					if (days.includes(s)) {
+						count++
+					} else {
+						break
+					}
+				}
+				return count
+			},
+			todayStr() {
+				const d = new Date()
+				return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+			},
+			goReport() {
+				uni.navigateTo({ url: '/pages/report/report' })
+			},
+			goWrongBook() {
+				uni.navigateTo({ url: '/pages/wrongbook/wrongbook' })
+			},
+			formatTime(time) {
+				if (!time) return ''
+				let d
+				if (Array.isArray(time)) {
+					d = new Date(time[0], time[1] - 1, time[2], time[3] || 0, time[4] || 0, time[5] || 0)
+				} else {
+					// 后端 LocalDateTime 序列化为 "2026-12-24T15:31:28"，
+					// 直接replace('-', '/')会残留 'T'，在 WebView 中解析为 Invalid Date
+					const m = String(time).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/)
+					if (m) {
+						d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0))
+					} else {
+						d = new Date(String(time).replace(/-/g, '/'))
+					}
+				}
+				if (isNaN(d.getTime())) return ''
+				const pad = (n) => (n < 10 ? '0' + n : n)
+				return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 			},
 			onSetting(name) {
 				uni.showToast({ title: name + ' 开发中', icon: 'none' })
@@ -282,6 +359,9 @@
 	}
 
 	.section-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
 		margin-bottom: 20rpx;
 	}
 
@@ -289,6 +369,45 @@
 		font-size: 32rpx;
 		font-weight: bold;
 		color: #333333;
+	}
+
+	.section-more {
+		font-size: 26rpx;
+		color: #4a7dff;
+	}
+
+	/* 错题本入口 */
+	.entry-card {
+		display: flex;
+		align-items: center;
+		background: #ffffff;
+		border-radius: 16rpx;
+		padding: 28rpx 24rpx;
+	}
+
+	.entry-left {
+		display: flex;
+		align-items: center;
+	}
+
+	.entry-icon {
+		font-size: 40rpx;
+		margin-right: 16rpx;
+	}
+
+	.entry-title {
+		font-size: 30rpx;
+		font-weight: 500;
+		color: #333333;
+	}
+
+	.entry-sub {
+		flex: 1;
+		margin-left: 24rpx;
+		font-size: 24rpx;
+		color: #999999;
+		text-align: right;
+		margin-right: 12rpx;
 	}
 
 	/* 学习记录 */

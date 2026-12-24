@@ -85,6 +85,7 @@
 
 <script>
 	import { getAccessToken } from '../../utils/auth.js'
+	import { getUserInfo } from '../../api/user.js'
 
 	export default {
 		data() {
@@ -96,7 +97,7 @@
 					{ name: '考研英语-词汇', level: 1, progress: 20 }
 				],
 				hotList: [
-					{ name: '雅思词汇', desc: '高频核心词', icon: 'compose' },
+					{ name: '雅思词汇', desc: '高频核心词', icon: 'compose', code: 'ielts_vocabulary' },
 					{ name: '考研政治', desc: '时政要点', icon: 'flag' },
 					{ name: '四六级阅读', desc: '阅读技巧', icon: 'paperclip' },
 					{ name: '初中物理', desc: '力学专题', icon: 'fire-filled' }
@@ -112,11 +113,18 @@
 			this.loadUserInfo()
 		},
 		methods: {
-			// 读取缓存的用户信息
-			loadUserInfo() {
-				const info = uni.getStorageSync('userInfo')
-				if (info) {
+			// 拉取最新用户信息：优先请求后端，失败降级读本地缓存
+			async loadUserInfo() {
+				try {
+					const info = await getUserInfo()
 					this.userInfo = info
+					uni.setStorageSync('userInfo', info)
+				} catch (e) {
+					// 请求失败时降级读缓存
+					const cached = uni.getStorageSync('userInfo')
+					if (cached) {
+						this.userInfo = cached
+					}
 				}
 			},
 			startChallenge() {
@@ -124,10 +132,18 @@
 					uni.showToast({ title: '请输入想学的知识点', icon: 'none' })
 					return
 				}
-				uni.showToast({ title: '闯关功能开发中', icon: 'none' })
+				// 传递知识点到闯关页
+				uni.setStorageSync('pendingKnowledge', this.keyword)
+				uni.switchTab({ url: '/pages/challenge/challenge' })
 			},
 			goHot(item) {
-				uni.showToast({ title: item.name + ' 开发中', icon: 'none' })
+				// 雅思词汇进入词汇学习主页，其余热门主题保持原有直达逻辑
+				if (item.code) {
+					uni.navigateTo({ url: '/pages/topic/topic' })
+					return
+				}
+				uni.setStorageSync('pendingKnowledge', item.name)
+				uni.switchTab({ url: '/pages/challenge/challenge' })
 			}
 		}
 	}

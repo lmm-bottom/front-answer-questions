@@ -35,6 +35,60 @@
 			"style": {
 				"navigationBarTitleText": "我的"
 			}
+		},
+		{
+			"path": "pages/report/report",
+			"style": {
+				"navigationBarTitleText": "答题报告"
+			}
+		},
+		{
+			"path": "pages/report/detail",
+			"style": {
+				"navigationBarTitleText": "报告详情"
+			}
+		},
+		{
+			"path": "pages/wrongbook/wrongbook",
+			"style": {
+				"navigationBarTitleText": "错题本"
+			}
+		},
+		{
+			"path": "pages/wrongbook/detail",
+			"style": {
+				"navigationBarTitleText": "错题详情"
+			}
+		},
+		{
+			"path": "pages/topic/topic",
+			"style": {
+				"navigationBarTitleText": "雅思词汇"
+			}
+		},
+		{
+			"path": "pages/vocabulary/study",
+			"style": {
+				"navigationBarTitleText": "单词学习"
+			}
+		},
+		{
+			"path": "pages/vocabulary/quiz",
+			"style": {
+				"navigationBarTitleText": "闯关测试"
+			}
+		},
+		{
+			"path": "pages/vocabulary/wrong",
+			"style": {
+				"navigationBarTitleText": "错词复习"
+			}
+		},
+		{
+			"path": "pages/vocabulary/mastery",
+			"style": {
+				"navigationBarTitleText": "掌握情况"
+			}
 		}
 	],
 	"globalStyle": {

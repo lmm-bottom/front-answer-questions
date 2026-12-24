@@ -132,3 +132,4 @@ export function request(options) {
 // 快捷方法
 export const get = (url, data, options = {}) => request({ url, method: 'GET', data, ...options })
 export const post = (url, data, options = {}) => request({ url, method: 'POST', data, ...options })
+export const del = (url, data, options = {}) => request({ url, method: 'DELETE', data, ...options })
