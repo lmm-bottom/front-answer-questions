@@ -30,13 +30,26 @@
 
 			<view class="detail-card" v-for="(item, idx) in detail.details" :key="idx">
 				<view class="detail-head">
-					<text class="detail-index">第 {{ idx + 1 }} 题</text>
+					<view class="detail-head-left">
+						<text class="detail-index">第 {{ idx + 1 }} 题</text>
+						<text v-if="item.type === '问答题'" class="detail-type">问答题</text>
+					</view>
 					<text class="detail-result" :class="item.correct ? 'correct' : 'wrong'">
 						{{ item.correct ? '回答正确' : '回答错误' }}
 					</text>
 				</view>
 				<text class="detail-question">{{ item.question }}</text>
-				<view class="detail-options">
+				<view v-if="item.type === '问答题'" class="essay-detail">
+					<view class="answer-block">
+						<text class="analysis-label">你的答案</text>
+						<text class="answer-text">{{ item.userAnswerText || '未作答' }}</text>
+					</view>
+					<view v-if="item.referenceAnswer" class="answer-block ref">
+						<text class="analysis-label">参考答案</text>
+						<text class="answer-text">{{ item.referenceAnswer }}</text>
+					</view>
+				</view>
+				<view class="detail-options" v-else>
 					<view
 						class="detail-option"
 						v-for="(opt, oIdx) in item.options"
@@ -50,7 +63,7 @@
 					</view>
 				</view>
 				<view class="detail-analysis" v-if="item.analysis">
-					<text class="analysis-label">AI 解析</text>
+					<text class="analysis-label">{{ item.type === '问答题' ? 'AI 点评' : 'AI 解析' }}</text>
 					<ai-answer :content="item.analysis" />
 				</view>
 			</view>
@@ -223,10 +236,47 @@
 		margin-bottom: 16rpx;
 	}
 
+	.detail-head-left {
+		display: flex;
+		align-items: center;
+	}
+
 	.detail-index {
 		font-size: 26rpx;
 		font-weight: 500;
 		color: #666666;
+	}
+
+	.detail-type {
+		margin-left: 12rpx;
+		padding: 4rpx 14rpx;
+		background: #eef2ff;
+		color: #4a7dff;
+		font-size: 20rpx;
+		border-radius: 10rpx;
+	}
+
+	.essay-detail {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.answer-block {
+		padding: 20rpx;
+		margin-bottom: 14rpx;
+		background: #f7f8fa;
+		border-radius: 12rpx;
+	}
+
+	.answer-block.ref {
+		background: #f0f7ff;
+	}
+
+	.answer-text {
+		display: block;
+		font-size: 28rpx;
+		color: #333333;
+		line-height: 1.6;
 	}
 
 	.detail-result {

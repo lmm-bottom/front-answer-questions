@@ -1,7 +1,7 @@
 <template>
 	<view class="page">
 		<view class="progress-bar">
-			<text class="progress-text">{{ finished ? '本组学习完成' : '第 ' + (index + 1) + ' / ' + words.length + ' 个（新词 ' + newCount + ' · 复习 ' + reviewCount + '）' }}</text>
+			<text class="progress-text">{{ finished ? '本组学习完成' : '第 ' + (index + 1) + ' / ' + words.length + ' 个新词' }}</text>
 			<text class="category-name">{{ categoryName }}</text>
 		</view>
 
@@ -13,7 +13,7 @@
 		</view>
 
 		<view v-else-if="!words.length" class="state-tip">
-			<text>当前分类暂无可学单词</text>
+			<text>当前分类新词已全部学完</text>
 			<button class="btn-outline" @click="loadWords">重新加载</button>
 		</view>
 
@@ -101,12 +101,6 @@
 			}
 		},
 		computed: {
-			newCount() {
-				return this.words.filter(w => w.newWord === true).length
-			},
-			reviewCount() {
-				return this.words.filter(w => w.newWord === false).length
-			},
 			current() {
 				return this.words[this.index] || {}
 			},
@@ -133,7 +127,7 @@
 				this.index = 0
 				this.markedCount = 0
 				try {
-					const res = await getStudyWords(this.categoryCode, this.mode, 20)
+					const res = await getStudyWords(this.categoryCode, this.mode, 10)
 					this.words = res || []
 				} catch (e) {
 					this.words = []

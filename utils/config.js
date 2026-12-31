@@ -23,5 +23,8 @@ const config = ENV_CONFIG[ENV] || ENV_CONFIG.dev
 
 export const BASE_URL = config.BASE_URL
 
+// WebSocket 地址：由 BASE_URL 推导，切换环境时自动同步
+export const WS_BASE_URL = config.BASE_URL.replace(/^http/, 'ws')
+
 // 当前环境标识（可选，调试用）
 export const ENV_NAME = ENV

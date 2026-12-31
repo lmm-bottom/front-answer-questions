@@ -3,8 +3,8 @@
 		<!-- 阶段1：知识点输入 -->
 		<view v-if="stage === 'input'" class="input-stage">
 			<view class="input-card">
-				<text class="input-title">输入知识点</text>
-				<text class="input-sub">AI 帮你出题闯关</text>
+				<text class="input-title">{{ knowledgeDocumentId ? '知识库资料出题' : '输入知识点' }}</text>
+				<text class="input-sub">{{ knowledgeDocumentId ? 'AI 将基于你上传的私有文档出题（含问答题）' : 'AI 帮你出题闯关' }}</text>
 				<input
 					class="keyword-input"
 					v-model="knowledge"
@@ -12,6 +12,7 @@
 					placeholder="例：初中物理-力学"
 					placeholder-class="placeholder"
 					confirm-type="done"
+					@input="onKnowledgeInput"
 					@confirm="startGenerate"
 				/>
 				<view class="count-row">
@@ -46,8 +47,9 @@
 
 			<!-- 题目 -->
 			<view class="question-card">
+				<text v-if="isEssay(currentQuestion)" class="question-tag">问答题</text>
 				<text class="question-text">{{ currentQuestion.question }}</text>
-				<view class="options">
+				<view v-if="!isEssay(currentQuestion)" class="options">
 					<view
 						class="option"
 						v-for="(opt, idx) in currentQuestion.options"
@@ -59,6 +61,18 @@
 						<text class="option-text">{{ opt }}</text>
 					</view>
 				</view>
+				<view v-else class="essay-wrap">
+					<textarea
+						class="essay-input"
+						v-model="essayAnswer"
+						:disabled="submitted"
+						placeholder="请输入你的回答..."
+						placeholder-class="placeholder"
+						maxlength="1000"
+						auto-height
+					></textarea>
+					<text class="essay-count">{{ (essayAnswer || '').length }}/1000</text>
+				</view>
 			</view>
 
 			<!-- 反馈（提交后回顾模式） -->
@@ -68,11 +82,15 @@
 					<text class="feedback-title">{{ currentResult.correct ? '回答正确！' : '回答错误' }}</text>
 					<text v-if="currentResult.correct" class="feedback-exp">+{{ currentResult.expGained }} 经验值</text>
 				</view>
+				<view v-if="isEssay(currentQuestion) && currentResult.referenceAnswer" class="reference-card">
+					<text class="analysis-label">参考答案</text>
+					<text class="reference-text">{{ currentResult.referenceAnswer }}</text>
+				</view>
 				<view class="analysis">
-					<text class="analysis-label">AI 解析</text>
+					<text class="analysis-label">{{ isEssay(currentQuestion) ? 'AI 点评' : 'AI 解析' }}</text>
 					<ai-answer :content="currentResult.analysis" />
 				</view>
-				<view class="collect-row">
+				<view v-if="!isEssay(currentQuestion)" class="collect-row">
 					<view class="collect-btn" :class="{ collected: collected }" @click="toggleCollect">
 						<uni-icons :type="collected ? 'star-filled' : 'star'" size="22" :color="collected ? '#ff9500' : '#999999'"></uni-icons>
 						<text class="collect-text">{{ collected ? '已收藏' : '收藏到错题本' }}</text>
@@ -141,13 +159,15 @@
 			return {
 				stage: 'input', // input | answering | result
 				knowledge: '',
+				knowledgeDocumentId: null,
 				count: 5,
 				loading: false,
 
 				sessionId: '',
 				questions: [],
 				currentIndex: 0,
-				answers: [], // 每题用户选择的答案索引（null 表示未作答）
+				answers: [], // 每题用户选择的答案索引（null 表示未作答 / 问答题）
+				textAnswers: [], // 问答题的文本作答（与题目顺序一致）
 				submitted: false,
 				submitting: false,
 				results: [], // 提交后每题判题结果 { correct, correctAnswer, analysis, expGained }
@@ -165,6 +185,15 @@
 			selectedAnswer() {
 				return this.answers[this.currentIndex] ?? null
 			},
+			// 当前问答题的文本答案
+			essayAnswer: {
+				get() {
+					return this.textAnswers[this.currentIndex] || ''
+				},
+				set(val) {
+					this.$set(this.textAnswers, this.currentIndex, val)
+				}
+			},
 			// 当前题判题结果（提交后）
 			currentResult() {
 				return this.results[this.currentIndex] || {}
@@ -173,9 +202,11 @@
 				if (!this.questions.length) return 0
 				return Math.floor((this.answeredCount / this.questions.length) * 100)
 			},
-			// 已作答的题数
+			// 是否已作答：选择题需选一项，问答题需填写文字
 			answeredCount() {
-				return this.answers.filter((a) => a !== null && a !== undefined).length
+				return this.questions.filter((q, i) => this.isEssay(q)
+					? !!(this.textAnswers[i] || '').trim()
+					: (this.answers[i] !== null && this.answers[i] !== undefined)).length
 			},
 			// 是否全部题目都已作答
 			allAnswered() {
@@ -204,9 +235,17 @@
 			// 接收首页传来的知识点：tab 页只会触发 onShow 不会重建，
 			// 无论上次停留在答题/结算哪个阶段，都先重置再自动出题
 			const pending = uni.getStorageSync('pendingKnowledge')
-			if (pending) {
+			const pendingDoc = uni.getStorageSync('pendingKnowledgeDoc')
+			if (pendingDoc) {
+				uni.removeStorageSync('pendingKnowledgeDoc')
+				this.restart()
+				this.knowledgeDocumentId = pendingDoc.id
+				this.knowledge = pendingDoc.fileName
+				this.startGenerate()
+			} else if (pending) {
 				uni.removeStorageSync('pendingKnowledge')
 				this.restart()
+				this.knowledgeDocumentId = null
 				this.knowledge = pending
 				this.startGenerate()
 			}
@@ -216,18 +255,31 @@
 				return LETTERS[idx] || String(idx)
 			},
 
+			isEssay(q) {
+				return !!(q && q.type === '问答题')
+			},
+
+			onKnowledgeInput() {
+				// 手动修改输入框则视为切换为普通知识点出题
+				this.knowledgeDocumentId = null
+			},
+
 			async startGenerate() {
-				if (!this.knowledge.trim()) {
+				if (!this.knowledgeDocumentId && !this.knowledge.trim()) {
 					uni.showToast({ title: '请输入知识点', icon: 'none' })
 					return
 				}
 				this.loading = true
 				try {
-					const res = await generateQuestions({ knowledge: this.knowledge.trim(), count: this.count })
+					const payload = this.knowledgeDocumentId
+						? { knowledgeDocumentId: this.knowledgeDocumentId, count: this.count }
+						: { knowledge: this.knowledge.trim(), count: this.count }
+					const res = await generateQuestions(payload)
 					this.sessionId = res.sessionId
 					this.questions = res.questions
 					this.currentIndex = 0
 					this.answers = res.questions.map(() => null)
+					this.textAnswers = res.questions.map(() => '')
 					this.results = []
 					this.submitted = false
 					this.correctCount = 0
@@ -269,7 +321,8 @@
 				try {
 					const res = await submitAll({
 						sessionId: this.sessionId,
-						answers: this.answers
+						answers: this.answers,
+						textAnswers: this.textAnswers
 					})
 					this.results = res.items || []
 					this.correctCount = res.correctCount || 0
@@ -369,6 +422,7 @@
 				this.sessionId = ''
 				this.currentIndex = 0
 				this.answers = []
+				this.textAnswers = []
 				this.results = []
 				this.submitted = false
 				this.correctCount = 0
@@ -563,6 +617,51 @@
 		font-size: 28rpx;
 		color: #333333;
 		line-height: 1.5;
+	}
+
+	.question-tag {
+		display: inline-block;
+		margin-bottom: 16rpx;
+		padding: 6rpx 18rpx;
+		background: #eef2ff;
+		color: #4a7dff;
+		font-size: 22rpx;
+		border-radius: 12rpx;
+	}
+
+	.essay-input {
+		width: 100%;
+		min-height: 240rpx;
+		padding: 24rpx;
+		box-sizing: border-box;
+		background: #f7f8fa;
+		border: 2rpx solid #eeeeee;
+		border-radius: 16rpx;
+		font-size: 28rpx;
+		color: #333333;
+		line-height: 1.6;
+	}
+
+	.essay-count {
+		display: block;
+		text-align: right;
+		margin-top: 10rpx;
+		font-size: 22rpx;
+		color: #bbbbbb;
+	}
+
+	.reference-card {
+		margin-top: 24rpx;
+		padding: 24rpx;
+		background: #f0f7ff;
+		border-radius: 16rpx;
+	}
+
+	.reference-text {
+		display: block;
+		font-size: 28rpx;
+		color: #333333;
+		line-height: 1.6;
 	}
 
 	.nav-btns {

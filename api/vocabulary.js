@@ -6,8 +6,8 @@ export function getVocabularyOverview() {
 	return get('/api/vocabulary/overview', {}, { auth: true })
 }
 
-// 按分类随机取学习单词
-export function getStudyWords(categoryCode, mode = 'daily', limit = 20) {
+// 按分类随机取学习单词（每日 10 个新词）
+export function getStudyWords(categoryCode, mode = 'daily', limit = 10) {
 	return get('/api/vocabulary/study', { categoryCode, mode, limit }, { auth: true })
 }
 
@@ -24,6 +24,16 @@ export function generateVocabularyQuiz(categoryCode = 'high_frequency', count = 
 // 提交闯关判题
 export function submitVocabularyQuiz(sessionId, answers) {
 	return post('/api/vocabulary/quiz/submit', { sessionId, answers }, { auth: true })
+}
+
+// 已学单词列表
+export function getLearnedWords() {
+	return get('/api/vocabulary/learned-words', {}, { auth: true })
+}
+
+// 单词详情（含个人掌握状态）
+export function getWordDetail(vocabularyId) {
+	return get('/api/vocabulary/words/' + vocabularyId, {}, { auth: true })
 }
 
 // 错词本列表

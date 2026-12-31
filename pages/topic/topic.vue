@@ -5,13 +5,16 @@
 				<text class="title">雅思词汇</text>
 				<text class="subtitle">从核心词汇开始，逐步提升词汇量</text>
 			</view>
-			<text class="mastery-entry" @click="goMastery">掌握情况 ›</text>
+			<view class="header-entries">
+				<text class="entry-link" @click="goLearned">已学单词 ›</text>
+				<text class="entry-link" @click="goMastery">掌握情况 ›</text>
+			</view>
 		</view>
 
 		<view class="stats-row">
-			<view class="stat-card">
+			<view class="stat-card" @click="goLearned">
 				<text class="stat-num">{{ overview.learnedCount || 0 }}</text>
-				<text class="stat-label">已学习单词</text>
+				<text class="stat-label">已学习单词 ›</text>
 			</view>
 			<view class="stat-card">
 				<text class="stat-num">{{ overview.masteredCount || 0 }}</text>
@@ -24,7 +27,7 @@
 				<text class="plan-title">今日学习计划</text>
 				<text class="plan-badge" :class="{ done: todayDone }">{{ todayDone ? '今日已完成' : '今日待完成' }}</text>
 			</view>
-			<text class="plan-desc">新词 {{ overview.todayTargetNew || 10 }} 个 · 复习 {{ overview.todayTargetReview || 10 }} 个</text>
+			<text class="plan-desc">新词 {{ overview.todayTargetNew || 10 }} 个</text>
 			<view class="plan-track">
 				<view class="plan-fill" :style="{ width: todayProgress + '%' }"></view>
 			</view>
@@ -59,13 +62,12 @@
 		computed: {
 			todayDone() {
 				const o = this.overview
-				return ((o.todayNewDone || 0) >= (o.todayTargetNew || 10))
-					&& ((o.todayReviewDone || 0) >= (o.todayTargetReview || 10))
+				return (o.todayNewDone || 0) >= (o.todayTargetNew || 10)
 			},
 			todayProgress() {
 				const o = this.overview
-				const target = (o.todayTargetNew || 10) + (o.todayTargetReview || 10)
-				const done = Math.min(target, (o.todayNewDone || 0) + (o.todayReviewDone || 0))
+				const target = o.todayTargetNew || 10
+				const done = Math.min(target, o.todayNewDone || 0)
 				return target ? Math.floor(done * 100 / target) : 0
 			}
 		},
@@ -91,6 +93,9 @@
 					return
 				}
 				uni.navigateTo({ url: '/pages/vocabulary/study?categoryCode=' + item.code + '&mode=daily' })
+			},
+			goLearned() {
+				uni.navigateTo({ url: '/pages/vocabulary/learned' })
 			},
 			goMastery() {
 				uni.navigateTo({ url: '/pages/vocabulary/mastery' })
@@ -128,10 +133,17 @@
 		color: #999999;
 	}
 
-	.mastery-entry {
+	.header-entries {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 8rpx;
+	}
+
+	.entry-link {
 		font-size: 24rpx;
 		color: #4a7dff;
-		padding: 8rpx 0;
+		padding: 4rpx 0;
 	}
 
 	.stats-row {
